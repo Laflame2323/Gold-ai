@@ -26,6 +26,7 @@ from market_storage import (
 from triple_barrier_research import evaluate_triple_barrier_meta
 
 TIMEFRAME_LIMITS = {"H4": 1000, "H1": 3000, "M30": 6000, "M15": 12000}
+EXPECTED_SYMBOL = "XAUUSDm"
 
 
 def _save_run(row: dict) -> None:
@@ -55,12 +56,20 @@ def run_training() -> dict:
         raise MarketStorageError("No authenticated MT5 candle source is archived.")
 
     symbol, source = source_info["symbol"], source_info["source"]
+    if symbol != EXPECTED_SYMBOL:
+        raise MarketStorageError(
+            f"Research training is restricted to {EXPECTED_SYMBOL}; refusing {symbol}."
+        )
     candles_by_timeframe = {}
     freshness = {}
     for timeframe, limit in TIMEFRAME_LIMITS.items():
         market = get_mt5_market_candles(
             symbol, source, timeframe, max_candles=limit
         )
+        if market.get("symbol") != symbol or market.get("provider_source") != source:
+            raise MarketStorageError(
+                f"{timeframe} candles do not match the selected broker symbol/source."
+            )
         freshness[timeframe] = {
             "count": market["count"],
             "last_candle_at": market["last_candle_at"],
